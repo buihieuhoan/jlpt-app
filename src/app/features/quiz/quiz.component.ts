@@ -12,6 +12,8 @@ import { FuriganaService } from '../../core/services/furigana.service';
 import { buildQuestionRuby, hasKanji, isKana, markedTargets, readingsFromText, revealTargetReading, toRuby, wordRuby } from '../../core/utils/furigana';
 import { KanjiTheoryLesson, KanjiTheoryService } from '../../core/services/kanji-theory.service';
 import { GrammarPracticeComponent } from './grammar/grammar-practice.component';
+import { ExamPracticeComponent } from './exam/exam-practice.component';
+import { ExamService } from '../../core/services/exam.service';
 import { KanjiStudyComponent } from './kanji/kanji-study.component';
 import { RubyTextComponent } from '../../shared/ruby-text/ruby-text.component';
 import { combineLatest, switchMap } from 'rxjs';
@@ -45,7 +47,7 @@ export interface KanjiLessonGroup {
 @Component({
   selector: 'app-quiz',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, GrammarPracticeComponent, KanjiStudyComponent, RubyTextComponent],
+  imports: [CommonModule, FormsModule, RouterLink, GrammarPracticeComponent, ExamPracticeComponent, KanjiStudyComponent, RubyTextComponent],
   templateUrl: './quiz.component.html',
   styleUrl: './quiz.component.scss'
 })
@@ -57,13 +59,14 @@ export class QuizComponent implements OnInit, OnDestroy {
   public ttsService = inject(TtsService);
   private grammarService = inject(GrammarService);
   private kanjiTheoryService = inject(KanjiTheoryService);
+  private examService = inject(ExamService);
   public furigana = inject(FuriganaService);
 
   currentLevel = 'N3';
   
   // Category Tab: 'kanji', 'vocab' or 'grammar' (nhớ lựa chọn gần nhất)
-  activeCategory: 'kanji' | 'vocab' | 'grammar' =
-    (localStorage.getItem('jlpt_quiz_category') as 'kanji' | 'vocab' | 'grammar') || 'kanji';
+  activeCategory: 'kanji' | 'vocab' | 'grammar' | 'exam' =
+    (localStorage.getItem('jlpt_quiz_category') as 'kanji' | 'vocab' | 'grammar' | 'exam') || 'kanji';
   get Math() { return Math; }
 
   // --- Kanji State ---
@@ -93,6 +96,11 @@ export class QuizComponent implements OnInit, OnDestroy {
   grammarQuestionCount = 0;
   grammarLessonCount = 0;
   grammarInSession = false;
+
+  // --- Đề thi thật (logic nằm trong ExamPracticeComponent) ---
+  examPaperCount = 0;
+  examQuestionCount = 0;
+  examInSession = false;
 
   // --- Global Settings ---
   questionCount: number = 0; // 0 = all questions in lesson, or 10, 20, 50
@@ -168,6 +176,13 @@ export class QuizComponent implements OnInit, OnDestroy {
       });
 
     this.levelService.currentLevel$
+      .pipe(switchMap(level => this.examService.getPapers(level)))
+      .subscribe(papers => {
+        this.examPaperCount = papers.length;
+        this.examQuestionCount = papers.reduce((sum, p) => sum + p.questions.length, 0);
+      });
+
+    this.levelService.currentLevel$
       .pipe(switchMap(level => this.kanjiTheoryService.getLessonMap(level)))
       .subscribe(theory => {
         this.kanjiTheory = theory;
@@ -181,7 +196,7 @@ export class QuizComponent implements OnInit, OnDestroy {
     this.ttsService.stop();
   }
 
-  setCategory(cat: 'kanji' | 'vocab' | 'grammar') {
+  setCategory(cat: 'kanji' | 'vocab' | 'grammar' | 'exam') {
     this.activeCategory = cat;
     this.kanjiStudyGroup = null;
     localStorage.setItem('jlpt_quiz_category', cat);
@@ -699,6 +714,7 @@ ${q.furigana ?? ''}`);
   // --- History Navigation ---
   viewHistory() {
     this.grammarInSession = false;
+    this.examInSession = false;
     this.histories = this.quizService.getQuizHistory();
     this.stage = 'history';
   }
@@ -733,6 +749,7 @@ ${q.furigana ?? ''}`);
   categoryLabel(category?: string): string {
     if (category === 'kanji') return 'Kanji';
     if (category === 'grammar') return 'Ngữ pháp';
+    if (category === 'exam') return 'Đề thi';
     return 'Từ vựng';
   }
 

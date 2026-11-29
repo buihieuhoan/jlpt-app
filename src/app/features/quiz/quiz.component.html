@@ -4,7 +4,7 @@
 <div *ngIf="stage === 'setup'" class="space-y-6">
 
   <!-- Page header + category picker (ẩn khi đang làm bài ngữ pháp) -->
-  <ng-container *ngIf="!grammarInSession && !kanjiStudyGroup">
+  <ng-container *ngIf="!grammarInSession && !examInSession && !kanjiStudyGroup">
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
         <p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">Luyện thi JLPT {{ currentLevel }}</p>
@@ -19,11 +19,12 @@
       </button>
     </div>
 
-    <div class="grid grid-cols-3 gap-2 sm:gap-4">
+    <div class="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
       <button *ngFor="let cat of [
                 { key: 'kanji', glyph: '漢', title: 'Hán tự', sub: kanjiQuizzes.length + ' câu · ' + kanjiLessons.length + ' bài' },
                 { key: 'vocab', glyph: '語', title: 'Từ vựng', sub: vocabFixedQuizzes.length + ' câu' },
-                { key: 'grammar', glyph: '文', title: 'Ngữ pháp', sub: grammarQuestionCount + ' câu · ' + grammarLessonCount + ' buổi' }
+                { key: 'grammar', glyph: '文', title: 'Ngữ pháp', sub: grammarQuestionCount + ' câu · ' + grammarLessonCount + ' buổi' },
+                { key: 'exam', glyph: '試', title: 'Đề thi thật', sub: examPaperCount + ' đề · ' + examQuestionCount + ' câu' }
               ]"
               (click)="setCategory($any(cat.key))"
               class="flex flex-col items-center gap-2 rounded-2xl border-2 p-3 text-center transition-all sm:flex-row sm:gap-4 sm:p-4 sm:text-left"
@@ -262,6 +263,14 @@
                         [level]="currentLevel"
                         (sessionChange)="grammarInSession = $event"
                         (openHistory)="viewHistory()"></app-grammar-practice>
+
+  <!-- ============================================== -->
+  <!-- VIEW D: ĐỀ THI THẬT                            -->
+  <!-- ============================================== -->
+  <app-exam-practice *ngIf="activeCategory === 'exam'"
+                     [level]="currentLevel"
+                     (sessionChange)="examInSession = $event"
+                     (openHistory)="viewHistory()"></app-exam-practice>
 </div>
 
 <!-- ============================================== -->
