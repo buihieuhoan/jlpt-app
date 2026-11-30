@@ -2,7 +2,7 @@ import { Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Out
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { EXAM_MINUTES, ExamPaper, ExamQuestion, ExamService, MONDAI_INFO } from '../../../core/services/exam.service';
+import { EXAM_SECTIONS, ExamPaper, ExamQuestion, ExamSection, ExamService, MondaiInfo, mondaiInfo } from '../../../core/services/exam.service';
 import { QuizHistory, QuizHistoryDetail, QuizProgress, QuizProgressResult, QuizService } from '../../../core/services/quiz.service';
 import { RubySegment } from '../../../core/services/grammar.service';
 import { UserService } from '../../../core/services/user.service';
@@ -31,8 +31,8 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
   @Output() sessionChange = new EventEmitter<boolean>();
   @Output() openHistory = new EventEmitter<void>();
 
-  readonly mondaiInfo = MONDAI_INFO;
-  readonly mondaiList = [1, 2, 3, 4, 5];
+  readonly sections = [EXAM_SECTIONS.vocab, EXAM_SECTIONS.grammar];
+  section: ExamSection = localStorage.getItem('jlpt_exam_section') === 'grammar' ? 'grammar' : 'vocab';
 
   view: ExamView = 'list';
   loading = true;
@@ -66,9 +66,33 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
   private sub?: Subscription;
 
   ngOnChanges() {
+    this.load();
+  }
+
+  get sec() {
+    return EXAM_SECTIONS[this.section];
+  }
+
+  get mondaiList(): number[] {
+    return this.sec.mondai;
+  }
+
+  info(q: ExamQuestion): MondaiInfo {
+    return mondaiInfo(q);
+  }
+
+  setSection(section: ExamSection) {
+    if (section === this.section) return;
+    this.section = section;
+    localStorage.setItem('jlpt_exam_section', section);
+    if (!this.mondaiList.includes(this.drillMondai)) this.drillMondai = 1;
+    this.load();
+  }
+
+  private load() {
     this.sub?.unsubscribe();
     this.loading = true;
-    this.sub = this.examService.getPapers(this.level).subscribe(papers => {
+    this.sub = this.examService.getPapers(this.level, this.section).subscribe(papers => {
       this.papers = papers;
       this.progress = this.quizService.getProgress();
       this.loading = false;
@@ -95,7 +119,8 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
   }
 
   paperKey(paper: ExamPaper): string {
-    return `exam|${this.level}|${paper.exam}`;
+    // giữ nguyên khoá cũ của phần 文字・語彙 để không mất thành tích đã lưu
+    return this.section === 'vocab' ? `exam|${this.level}|${paper.exam}` : `exam-${this.section}|${this.level}|${paper.exam}`;
   }
 
   drillPoolSize(mondai: number): number {
@@ -108,18 +133,29 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
     this.progressKey = this.paperKey(paper);
     this.reviewSource = null;
     this.lastStart = () => this.startPaper(paper, mode);
-    this.begin(paper.questions, `Đề ${paper.label}${mode === 'exam' ? ' • Thi thử' : ''}`,
-      mode === 'exam' ? EXAM_MINUTES * 60 : 0);
+    this.begin(paper.questions, `Đề ${paper.label} · ${this.sec.label}${mode === 'exam' ? ' • Thi thử' : ''}`,
+      mode === 'exam' ? this.sec.minutes * 60 : 0);
   }
 
   startDrill() {
-    const pool = this.papers.flatMap(p => p.questions.filter(q => q.mondai === this.drillMondai));
-    const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, this.drillCount || pool.length);
+    const shuffle = <T>(arr: T[]) => [...arr].sort(() => Math.random() - 0.5);
+    let picked: ExamQuestion[];
+    if (this.section === 'grammar' && this.drillMondai === 3) {
+      // 問題3 đi theo đoạn văn: lấy trọn từng bài, giữ thứ tự câu trong bài
+      picked = [];
+      for (const p of shuffle(this.papers)) {
+        if (this.drillCount && picked.length >= this.drillCount) break;
+        picked.push(...p.questions.filter(q => q.mondai === 3));
+      }
+    } else {
+      const pool = this.papers.flatMap(p => p.questions.filter(q => q.mondai === this.drillMondai));
+      picked = shuffle(pool).slice(0, this.drillCount || pool.length);
+    }
     this.mode = 'practice';
     this.progressKey = null;
     this.reviewSource = null;
     this.lastStart = () => this.startDrill();
-    this.begin(picked, `Luyện ${MONDAI_INFO[this.drillMondai].label.replace('　', ' ')} (${picked.length} câu)`, 0);
+    this.begin(picked, `Luyện ${this.sec.info[this.drillMondai].label.replace('　', ' ')} (${picked.length} câu)`, 0);
   }
 
   retry() {
@@ -184,9 +220,36 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
     return revealed && q.questionRubyRevealed ? q.questionRubyRevealed : q.questionRuby;
   }
 
-  // 問題2: furigana của cách viết đúng chính là đáp án nên chỉ hiện sau khi trả lời
+  // 文字・語彙 問題2: furigana của cách viết đúng chính là đáp án nên chỉ hiện sau khi trả lời
   showOptionRuby(q: ExamQuestion, revealed: boolean): boolean {
-    return revealed || (this.furigana.show && q.mondai !== 2);
+    return revealed || (this.furigana.show && !(q.section === 'vocab' && q.mondai === 2));
+  }
+
+  // 文法 問題2: sau khi trả lời điền cả 4 mảnh vào 4 ô theo thứ tự đúng
+  slotFill(q: ExamQuestion, revealed: boolean): string[] | null {
+    return revealed && q.order ? q.order.map(i => q.options[i].text) : null;
+  }
+
+  // 文法 問題3: chỗ trống đang hỏi, và đáp án của các chỗ trống đã trả lời trong cùng bài
+  activeGap(q: ExamQuestion): string {
+    return String(q.no);
+  }
+
+  gapFillFor(q: ExamQuestion): { [gap: string]: string } {
+    const fill: { [gap: string]: string } = {};
+    this.questions.forEach((other, i) => {
+      // luyện tập: câu đã trả lời thì đã xem đáp án; thi thử: chỉ điền khi nộp bài
+      const shown = this.view === 'result' || (this.mode === 'practice' && this.answers[i] !== null);
+      if (other.mondai === 3 && other.exam === q.exam && other.gapFill && shown) Object.assign(fill, other.gapFill);
+    });
+    if (this.view === 'result' && q.gapFill) Object.assign(fill, q.gapFill);
+    return fill;
+  }
+
+  // Dòng câu hỏi trong màn xem lại
+  reviewSegments(q: ExamQuestion): RubySegment[] {
+    if (q.section === 'grammar' && q.mondai === 3) return [{ t: q.full || q.question }];
+    return this.questionSegments(q, true);
   }
 
   select(index: number) {
@@ -217,6 +280,18 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
     this.ttsService.stop();
     this.currentIndex = index;
     this.revealed = this.mode === 'practice' && this.answers[index] !== null;
+    this.scrollToActiveGap();
+  }
+
+  // 文法 問題3: cuộn khung đoạn văn tới chỗ trống đang hỏi (chỉ cuộn trong khung, không cuộn trang)
+  private scrollToActiveGap() {
+    setTimeout(() => {
+      const gap = document.querySelector<HTMLElement>('[data-gap-active]');
+      const box = gap?.closest<HTMLElement>('.overflow-y-auto');
+      if (!gap || !box) return;
+      const top = gap.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: 'smooth' });
+    });
   }
 
   submitExam() {
@@ -244,9 +319,8 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
 
   // Đọc câu hoàn chỉnh: 問題3 điền đáp án vào ô trống, 問題5 đọc câu dùng đúng
   speak(q: ExamQuestion) {
-    const text = q.mondai === 5
-      ? q.options[q.answer].text
-      : q.question.replace('（　　）', q.options[q.answer].text);
+    const text = q.full
+      || (q.mondai === 5 ? q.options[q.answer].text : q.question.replace('（　　）', q.options[q.answer].text));
     this.ttsService.stop();
     this.ttsService.speak(text, 'ja-JP');
   }
@@ -293,12 +367,17 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
     const details: QuizHistoryDetail[] = this.questions.map((q, i) => {
       const chosen = this.answers[i];
       return {
-        questionText: `[${MONDAI_INFO[q.mondai].label}] ${q.question}`,
+        questionText: `[${mondaiInfo(q).label}] ${q.question || q.full || ''}`,
         furigana: q.translation,
         options: q.options.map((o, oi) => ({ text: o.text, isCorrect: oi === q.answer, explanation: o.note })),
         selectedAnswer: chosen !== null ? q.options[chosen].text : null,
         isCorrect: chosen === q.answer,
-        explanation: [q.explanation, q.translation ? `Dịch: ${q.translation}` : ''].filter(Boolean).join('\n\n')
+        explanation: [
+          q.grammar ? `Ngữ pháp: ${q.grammar}${q.grammarVi ? ' — ' + q.grammarVi : ''}` : '',
+          q.full && q.section === 'grammar' ? `Câu đúng: ${q.full}` : '',
+          q.explanation,
+          q.translation ? `Dịch: ${q.translation}` : ''
+        ].filter(Boolean).join('\n\n')
       };
     });
     const history: QuizHistory = {

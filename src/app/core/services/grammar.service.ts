@@ -10,6 +10,7 @@ export interface RubySegment {
   blank?: boolean;
   slot?: number;
   star?: boolean;
+  gap?: string;    // chỗ trống có số của đoạn văn (問題3 文法): '19', '19a'
 }
 
 export interface GrammarOption {

@@ -16,11 +16,20 @@
 
   <ng-container *ngIf="!loading && papers.length > 0">
     <section class="card space-y-4 p-5">
+      <!-- Chọn phần thi -->
+      <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/70">
+        <button *ngFor="let s of sections" (click)="setSection(s.key)"
+                class="rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
+                [ngClass]="section === s.key ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'">
+          <span class="font-jp">{{ s.label }}</span>
+          <span class="ml-1 font-normal opacity-80">· {{ s.vi }}</span>
+        </button>
+      </div>
       <div>
-        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Đề thi thật N3 · {{ papers.length }} đề · phần 文字・語彙</h3>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Đề thi thật N3 · {{ papers.length }} đề · phần <span class="font-jp">{{ sec.label }}</span></h3>
         <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
           {{ totalQuestions }} câu từ đề 2010 – 2025, có đáp án, giải thích, bản dịch và furigana.
-          <b>Luyện tập</b> xem giải thích sau mỗi câu, <b>Thi thử</b> tính giờ 30 phút như đề thật.
+          <b>Luyện tập</b> xem giải thích sau mỗi câu, <b>Thi thử</b> tính giờ {{ sec.minutes }} phút<ng-container *ngIf="section === 'grammar'"> (thời gian gợi ý cho phần ngữ pháp trong 70 phút 文法・読解)</ng-container><ng-container *ngIf="section === 'vocab'"> như đề thật</ng-container>.
         </p>
       </div>
 
@@ -31,8 +40,8 @@
           <button *ngFor="let m of mondaiList" (click)="drillMondai = m"
                   [ngClass]="drillMondai === m ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'"
                   class="rounded-lg border px-3 py-1.5 text-left text-xs font-semibold transition-colors">
-            <span class="font-jp">{{ mondaiInfo[m].label }}</span>
-            <span class="block font-normal opacity-80">{{ mondaiInfo[m].vi }} · {{ drillPoolSize(m) }} câu</span>
+            <span class="font-jp">{{ sec.info[m].label }}</span>
+            <span class="block font-normal opacity-80">{{ sec.info[m].vi }} · {{ drillPoolSize(m) }} câu</span>
           </button>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-3">
@@ -58,7 +67,7 @@
           <div class="mb-3 flex items-start justify-between gap-3">
             <div>
               <p class="text-lg font-bold text-slate-900 dark:text-white">Đề {{ paper.label }}</p>
-              <p class="text-xs text-slate-500 dark:text-slate-400">{{ paper.questions.length }} câu · 問題1 – 問題5</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">{{ paper.questions.length }} câu · <span class="font-jp">{{ sec.label }}</span> 問題1 – 問題{{ mondaiList[mondaiList.length - 1] }}</p>
             </div>
             <span *ngIf="progress[paperKey(paper)] as p; else notDone" class="chip"
                   [ngClass]="p.best >= 80 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'"
@@ -71,7 +80,7 @@
           </div>
           <div class="mt-auto grid grid-cols-2 gap-2">
             <button (click)="startPaper(paper, 'practice')" class="btn-secondary px-3">Luyện tập</button>
-            <button (click)="startPaper(paper, 'exam')" class="btn-primary px-3">Thi thử 30'</button>
+            <button (click)="startPaper(paper, 'exam')" class="btn-primary px-3">Thi thử {{ sec.minutes }}'</button>
           </div>
         </article>
       </div>
@@ -124,17 +133,34 @@
 
   <section class="card p-5 sm:p-8">
     <div class="mb-4 flex flex-wrap items-center gap-2">
-      <span class="chip bg-slate-900 font-jp text-white dark:bg-white dark:text-slate-900">{{ mondaiInfo[current.mondai].label }}</span>
+      <span class="chip bg-slate-900 font-jp text-white dark:bg-white dark:text-slate-900">{{ info(current).label }}</span>
       <span class="chip bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ current.examLabel }} · câu {{ current.no }}</span>
     </div>
     <p class="mb-5 border-l-2 border-slate-300 pl-3 font-jp text-sm leading-relaxed text-slate-600 dark:border-slate-600 dark:text-slate-400">
-      {{ mondaiInfo[current.mondai].instruction }}
+      {{ info(current).instruction }}
     </p>
-    <p class="jp-text text-xl sm:text-2xl">
-      <app-ruby-text [segments]="questionSegments(current, isRevealed(currentIndex))"
-                     [furigana]="furigana.show || isRevealed(currentIndex)"
-                     [blankFill]="isRevealed(currentIndex) ? current.options[current.answer].text : ''"></app-ruby-text>
-    </p>
+
+    <!-- 文法 問題3: đoạn văn, tô sáng chỗ trống đang hỏi -->
+    <ng-container *ngIf="current.passage as ps; else sentence">
+      <div class="max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-800/40">
+        <p *ngIf="ps.intro" class="mb-2 font-jp text-sm text-slate-500 dark:text-slate-400">{{ ps.intro }}</p>
+        <p *ngIf="ps.title" class="text-center font-jp text-lg font-bold text-slate-900 dark:text-white">{{ ps.title }}</p>
+        <p *ngIf="ps.author" class="mb-3 text-right font-jp text-sm text-slate-500 dark:text-slate-400">{{ ps.author }}</p>
+        <p class="jp-text whitespace-pre-line text-base leading-[2.2] sm:text-lg">
+          <app-ruby-text [segments]="ps.ruby" [furigana]="furigana.show"
+                         [activeGap]="activeGap(current)" [gapFill]="gapFillFor(current)"></app-ruby-text>
+        </p>
+      </div>
+      <p class="mt-4 font-jp text-lg font-bold text-amber-700 dark:text-amber-300">（{{ current.no }}）に入るものは？</p>
+    </ng-container>
+    <ng-template #sentence>
+      <p class="jp-text text-xl sm:text-2xl">
+        <app-ruby-text [segments]="questionSegments(current, isRevealed(currentIndex))"
+                       [furigana]="furigana.show || isRevealed(currentIndex)"
+                       [blankFill]="isRevealed(currentIndex) ? current.options[current.answer].text : ''"
+                       [slotFill]="slotFill(current, isRevealed(currentIndex))"></app-ruby-text>
+      </p>
+    </ng-template>
   </section>
 
   <div class="mt-4 grid gap-3" [ngClass]="{ 'sm:grid-cols-2': current.mondai !== 5 }">
@@ -247,9 +273,10 @@
           <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
                 [ngClass]="answers[item.i] === item.q.answer ? 'bg-emerald-500' : 'bg-rose-500'">{{ item.q.no }}</span>
           <span class="min-w-0 flex-1">
-            <span class="mb-0.5 block font-jp text-[11px] font-semibold text-slate-400">{{ mondaiInfo[item.q.mondai].label }} · {{ item.q.examLabel }}</span>
+            <span class="mb-0.5 block font-jp text-[11px] font-semibold text-slate-400">{{ info(item.q).label }} · {{ item.q.examLabel }}</span>
             <span class="jp-text block text-base">
-              <app-ruby-text [segments]="questionSegments(item.q, true)" [furigana]="false" [blankFill]="item.q.options[item.q.answer].text"></app-ruby-text>
+              <app-ruby-text [segments]="reviewSegments(item.q)" [furigana]="false" [blankFill]="item.q.options[item.q.answer].text"
+                             [slotFill]="slotFill(item.q, true)"></app-ruby-text>
             </span>
             <span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">
               Bạn chọn: <b [ngClass]="answers[item.i] === item.q.answer ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">{{ chosenText(item.i) }}</b>
@@ -259,7 +286,7 @@
           <span class="mt-1 text-slate-400 transition-transform" [class.rotate-180]="expandedReview[item.i]">▾</span>
         </button>
         <div *ngIf="expandedReview[item.i]" class="space-y-3 border-t border-slate-100 p-4 dark:border-slate-800">
-          <div *ngIf="item.q.mondai === 5" class="space-y-1.5">
+          <div *ngIf="item.q.mondai === 5 || item.q.section === 'grammar'" class="space-y-1.5">
             <p *ngFor="let opt of item.q.options; let oi = index" class="font-jp text-sm"
                [ngClass]="oi === item.q.answer ? 'font-semibold text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'">
               {{ oi + 1 }}. {{ opt.text }}
@@ -275,7 +302,17 @@
 <!-- Lời giải dùng chung cho màn làm bài và màn kết quả -->
 <ng-template #explanation let-q>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-center gap-2">
+    <div *ngIf="q.grammar" class="flex flex-wrap items-center gap-2">
+      <span class="text-xs font-bold uppercase tracking-wide text-slate-400">Ngữ pháp</span>
+      <span class="rounded-lg bg-indigo-50 px-2.5 py-1 font-jp text-lg font-bold text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">{{ q.grammar }}</span>
+      <span *ngIf="q.grammarVi" class="text-sm text-slate-600 dark:text-slate-300">{{ q.grammarVi }}</span>
+      <span *ngIf="q.lesson" class="chip bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" title="Mẫu này có trong mục Ngữ pháp của app">Đã học · {{ q.lesson }}</span>
+    </div>
+    <div *ngIf="q.full && q.section === 'grammar' && q.mondai !== 1">
+      <p class="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Câu hoàn chỉnh</p>
+      <p class="font-jp text-base leading-relaxed text-slate-900 dark:text-slate-100">{{ q.full }}</p>
+    </div>
+    <div *ngIf="q.word" class="flex flex-wrap items-center gap-2">
       <span class="text-xs font-bold uppercase tracking-wide text-slate-400">Từ được hỏi</span>
       <span class="rounded-lg bg-indigo-50 px-2.5 py-1 font-jp text-lg font-bold text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">{{ q.word }}</span>
       <span class="font-jp text-slate-500 dark:text-slate-400">{{ q.reading }}</span>
@@ -292,5 +329,9 @@
       <p class="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">Giải thích</p>
       <p class="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">{{ q.explanation }}</p>
     </div>
+    <details *ngIf="q.passage?.translation" class="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+      <summary class="cursor-pointer font-semibold text-slate-600 dark:text-slate-300">Dịch cả đoạn văn</summary>
+      <p class="mt-2 whitespace-pre-line leading-relaxed text-slate-700 dark:text-slate-300">{{ q.passage?.translation }}</p>
+    </details>
   </div>
 </ng-template>

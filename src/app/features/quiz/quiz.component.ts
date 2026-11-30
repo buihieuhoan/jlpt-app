@@ -176,10 +176,10 @@ export class QuizComponent implements OnInit, OnDestroy {
       });
 
     this.levelService.currentLevel$
-      .pipe(switchMap(level => this.examService.getPapers(level)))
-      .subscribe(papers => {
-        this.examPaperCount = papers.length;
-        this.examQuestionCount = papers.reduce((sum, p) => sum + p.questions.length, 0);
+      .pipe(switchMap(level => this.examService.getStats(level)))
+      .subscribe(stats => {
+        this.examPaperCount = stats.papers;
+        this.examQuestionCount = stats.questions;
       });
 
     this.levelService.currentLevel$
