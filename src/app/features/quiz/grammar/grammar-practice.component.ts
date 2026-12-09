@@ -8,6 +8,7 @@ import { UserService } from '../../../core/services/user.service';
 import { TtsService } from '../../../core/services/tts.service';
 import { FuriganaService } from '../../../core/services/furigana.service';
 import { RubyTextComponent } from '../../../shared/ruby-text/ruby-text.component';
+import { bubbleClass, mondaiTag, optionCols } from '../../../shared/jlpt-paper';
 
 type GrammarView = 'lessons' | 'study' | 'playing' | 'result';
 type QuestionFilter = 'all' | 'choice' | 'order';
@@ -31,7 +32,7 @@ export class GrammarPracticeComponent implements OnChanges, OnDestroy {
   @Output() sessionChange = new EventEmitter<boolean>();
   @Output() openHistory = new EventEmitter<void>();
 
-  readonly letters = ['A', 'B', 'C', 'D'];
+  readonly letters = ['1', '2', '3', '4'];
   get Math() { return Math; }
 
   view: GrammarView = 'lessons';
@@ -269,32 +270,18 @@ export class GrammarPracticeComponent implements OnChanges, OnDestroy {
     return 'dim';
   }
 
-  optionClass(state: string): string {
-    switch (state) {
-      case 'chosen':
-        return 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10';
-      case 'correct':
-        return 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10';
-      case 'wrong':
-        return 'border-rose-500 bg-rose-50 dark:bg-rose-500/10';
-      case 'dim':
-        return 'border-slate-200 bg-white opacity-60 dark:border-slate-800 dark:bg-slate-900';
-      default:
-        return 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/60 dark:hover:bg-indigo-500/5';
-    }
+  bubbleClass = bubbleClass;
+
+  mondaiTag(q: GrammarQuestion): string {
+    return mondaiTag(this.sectionLabel(q));
   }
 
-  letterClass(state: string): string {
-    switch (state) {
-      case 'chosen':
-        return 'bg-indigo-600 text-white';
-      case 'correct':
-        return 'bg-emerald-600 text-white';
-      case 'wrong':
-        return 'bg-rose-600 text-white';
-      default:
-        return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
-    }
+  optionCols(q: GrammarQuestion): string {
+    return q.type === 'sentence' ? '' : optionCols(q.options.map(o => o.text));
+  }
+
+  hasNotes(q: GrammarQuestion): boolean {
+    return q.options.some(o => !!o.meaning);
   }
 
   // Tên phần thi và lời dẫn giống đề JLPT để quen mắt
@@ -305,9 +292,9 @@ export class GrammarPracticeComponent implements OnChanges, OnDestroy {
   }
 
   instruction(q: GrammarQuestion): string {
-    if (q.type === 'order') return 'つぎの文の ★ に入る最もよいものを、A・B・C・Dから一つえらびなさい。';
-    if (q.type === 'sentence') return '正しい使い方の文を、A・B・C・Dから一つえらびなさい。';
-    return 'つぎの文の（　　　）に入れるのに最もよいものを、A・B・C・Dから一つえらびなさい。';
+    if (q.type === 'order') return 'つぎの文の ★ に入る最もよいものを、１・２・３・４から一つえらびなさい。';
+    if (q.type === 'sentence') return '正しい使い方の文を、１・２・３・４から一つえらびなさい。';
+    return 'つぎの文の（　　　）に入れるのに最もよいものを、１・２・３・４から一つえらびなさい。';
   }
 
   orderedPieces(q: GrammarQuestion): string[] | null {

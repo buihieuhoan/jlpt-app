@@ -9,6 +9,7 @@ import { UserService } from '../../../core/services/user.service';
 import { TtsService } from '../../../core/services/tts.service';
 import { FuriganaService } from '../../../core/services/furigana.service';
 import { RubyTextComponent } from '../../../shared/ruby-text/ruby-text.component';
+import { bubbleClass, mondaiTag, optionCols } from '../../../shared/jlpt-paper';
 import { ExamAnswersComponent } from './exam-answers.component';
 
 type ExamView = 'list' | 'playing' | 'result' | 'answers';
@@ -347,31 +348,18 @@ export class ExamPracticeComponent implements OnChanges, OnDestroy {
     return 'dim';
   }
 
-  // Vòng tròn số phương án: tô đen khi chọn (như phiếu trả lời), xanh/đỏ khi đã xem đáp án
-  bubbleClass(state: string): string {
-    switch (state) {
-      case 'chosen': return 'is-marked';
-      case 'correct': return 'is-correct';
-      case 'wrong': return 'is-wrong';
-      default: return '';
-    }
-  }
+  bubbleClass = bubbleClass;
 
   hasNotes(q: ExamQuestion): boolean {
     return q.options.some(o => !!o.note);
   }
 
-  // Nhãn 問題 đóng khung như đề in: '問題１　漢字読み' -> '問題１'
   mondaiTag(q: ExamQuestion): string {
-    return this.info(q).label.split('　')[0];
+    return mondaiTag(this.info(q).label);
   }
 
-  // Phương án ngắn xếp 4 cột trên một hàng như đề thật, dài thì 2 cột hoặc 1 cột
   optionCols(q: ExamQuestion): string {
-    const longest = Math.max(...q.options.map(o => o.text.length));
-    if (longest <= 7) return 'grid-cols-2 sm:grid-cols-4';
-    if (longest <= 16) return 'sm:grid-cols-2';
-    return '';
+    return optionCols(q.options.map(o => o.text));
   }
 
   // --- Kết quả ---

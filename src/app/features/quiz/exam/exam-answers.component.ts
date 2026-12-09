@@ -4,6 +4,7 @@ import { EXAM_SECTIONS, ExamPaper, ExamQuestion, ExamSection, MondaiInfo, mondai
 import { RubySegment } from '../../../core/services/grammar.service';
 import { TtsService } from '../../../core/services/tts.service';
 import { RubyTextComponent } from '../../../shared/ruby-text/ruby-text.component';
+import { mondaiTag, optionCols } from '../../../shared/jlpt-paper';
 
 interface MondaiGroup {
   mondai: number;
@@ -56,7 +57,7 @@ export class ExamAnswersComponent implements OnChanges, OnDestroy {
 
   // '問題１　漢字読み' -> '問題１'
   mondaiTag(g: MondaiGroup): string {
-    return g.info.label.split('　')[0];
+    return mondaiTag(g.info.label);
   }
 
   isShown(q: ExamQuestion): boolean {
@@ -87,10 +88,7 @@ export class ExamAnswersComponent implements OnChanges, OnDestroy {
 
   // Phương án ngắn xếp 4 cột như đề in, dài thì 2 cột hoặc 1 cột
   optionCols(q: ExamQuestion): string {
-    const longest = Math.max(...q.options.map(o => o.text.length));
-    if (longest <= 7) return 'grid-cols-2 sm:grid-cols-4';
-    if (longest <= 16) return 'sm:grid-cols-2';
-    return '';
+    return optionCols(q.options.map(o => o.text));
   }
 
   bubbleClass(q: ExamQuestion, i: number): string {

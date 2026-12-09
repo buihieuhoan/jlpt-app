@@ -13,9 +13,10 @@ import { buildQuestionRuby, hasKanji, isKana, markedTargets, readingsFromText, r
 import { KanjiTheoryLesson, KanjiTheoryService } from '../../core/services/kanji-theory.service';
 import { GrammarPracticeComponent } from './grammar/grammar-practice.component';
 import { ExamPracticeComponent } from './exam/exam-practice.component';
-import { ExamService } from '../../core/services/exam.service';
+import { EXAM_SECTIONS, ExamService } from '../../core/services/exam.service';
 import { KanjiStudyComponent } from './kanji/kanji-study.component';
 import { RubyTextComponent } from '../../shared/ruby-text/ruby-text.component';
+import { bubbleClass, mondaiTag, optionCols } from '../../shared/jlpt-paper';
 import { combineLatest, switchMap } from 'rxjs';
 
 export interface QuizOption {
@@ -744,6 +745,45 @@ ${q.furigana ?? ''}`);
       && hasKanji(q.questionText)
       && !q.questionRuby?.some(seg => seg.r)
       && q.options.every(o => isKana(o.text));
+  }
+
+  // --- Giao diện "tờ đề" JLPT: nhãn 問題 + lời dẫn như đề thật cho từng dạng câu ---
+  paperHead(q: QuizQuestion): { tag: string; instruction: string } {
+    const vocab = EXAM_SECTIONS.vocab.info;
+    const from = (m: number) => ({ tag: mondaiTag(vocab[m].label), instruction: vocab[m].instruction });
+    const tail = '最もよいものを、１・２・３・４から一つえらびなさい。';
+    switch (q.type) {
+      case 'kanji-hiragana': return { tag: '', instruction: 'つぎのことばの読み方として' + tail };
+      case 'hiragana-kanji': return { tag: '', instruction: 'つぎのことばを漢字で書くとき、' + tail };
+      case 'word-meaning': return { tag: '', instruction: 'つぎのことばの意味として' + tail };
+      case 'meaning-word': return { tag: '', instruction: 'つぎの意味を表すことばとして' + tail };
+    }
+    const db = q.dbItem;
+    const allKana = q.options.every(o => isKana(o.text));
+    if (db?.category === 'kanji' || db?.tags?.includes('kanji')) return from(allKana ? 1 : 2);
+    if (/（[\s　]*）/.test(q.questionText)) return from(3);
+    if (this.usageWord(q)) return from(5);
+    return from(allKana ? 1 : 4);
+  }
+
+  // Dạng 用法 "正しい文を選んでください。（行う）": đề thật chỉ in từ được hỏi
+  usageWord(q: QuizQuestion): string {
+    return q.questionText.match(/^正しい文を選んでください。（(.+)）\s*$/)?.[1] ?? '';
+  }
+
+  // Đề / phương án là tiếng Việt thì dùng font thường thay cho Mincho
+  isViText(text: string): boolean {
+    return /[a-zA-Zà-ỹÀ-Ỹđ]/.test(text) && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(text);
+  }
+
+  optionCols(q: QuizQuestion): string {
+    return optionCols(q.options.map(o => o.text));
+  }
+
+  optionBubble(opt: QuizOption): string {
+    if (!this.showExplanation) return '';
+    if (opt.isCorrect) return bubbleClass('correct');
+    return opt === this.selectedAnswer ? bubbleClass('wrong') : '';
   }
 
   categoryLabel(category?: string): string {
