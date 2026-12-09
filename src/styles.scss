@@ -66,6 +66,120 @@
     white-space: pre-line;
   }
 
+  /* ===== Tờ đề kiểu JLPT: giấy trắng, chữ đen, Mincho — giữ nguyên cả khi bật chế độ tối ===== */
+  .jlpt-paper {
+    @apply font-jp;
+    color-scheme: light;
+    background: #fff;
+    color: #111;
+    border: 1px solid #d6d3d1;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.18);
+  }
+
+  .jlpt-paper .jp-text {
+    color: #111;
+  }
+
+  .jlpt-paper rt {
+    color: #222;
+  }
+
+  /* 問題１ đóng khung */
+  .jlpt-mondai {
+    display: inline-block;
+    border: 1.5px solid #111;
+    padding: 0.05em 0.5em;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .jlpt-instr {
+    color: #111;
+    font-size: 0.95rem;
+    line-height: 1.9;
+  }
+
+  /* Số câu trong ô vuông */
+  .jlpt-qno {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.9em;
+    height: 1.6em;
+    margin-right: 0.6em;
+    border: 1px solid #111;
+    font-size: 0.8em;
+    line-height: 1;
+    vertical-align: 0.15em;
+  }
+
+  /* Phương án: chữ in trên giấy, số trong vòng tròn như phiếu tô đáp án */
+  .jlpt-opt {
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    gap: 0.65rem;
+    border-radius: 4px;
+    padding: 0.35rem 0.6rem;
+    text-align: left;
+    color: #111;
+    transition: background-color 0.15s, opacity 0.15s;
+  }
+
+  .jlpt-opt:hover:not(:disabled) {
+    background: #f5f5f4;
+  }
+
+  .jlpt-opt:disabled {
+    cursor: default;
+  }
+
+  .jlpt-opt.is-static,
+  .jlpt-opt.is-static:hover {
+    cursor: default;
+    background: transparent;
+  }
+
+  .jlpt-opt.is-dim {
+    opacity: 0.5;
+  }
+
+  .jlpt-bubble {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    margin-top: 0.45rem;
+    border: 1.5px solid #111;
+    border-radius: 9999px;
+    background: #fff;
+    color: #111;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .jlpt-bubble.is-marked {
+    background: #111;
+    color: #fff;
+  }
+
+  .jlpt-bubble.is-correct {
+    border-color: #059669;
+    background: #059669;
+    color: #fff;
+  }
+
+  .jlpt-bubble.is-wrong {
+    border-color: #e11d48;
+    background: #e11d48;
+    color: #fff;
+  }
+
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
   }
